@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Desain 3D Pabrik Pengalengan Ikan – PT Samudra Jaya Bahari</title>
+<style>
+:root{--bg:#f4f2ec;--fg:#1a1a1a;--mut:#555;--card:#fff;--bd:#d6d2c6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181b;--fg:#f0eee8;--mut:#b5b2a8;--card:#1e2226;--bd:#3a4047}}
+:root[data-theme="dark"]{--bg:#15181b;--fg:#f0eee8;--mut:#b5b2a8;--card:#1e2226;--bd:#3a4047}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Arial,Helvetica,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:26px;margin:0 0 6px}
+p.s{color:var(--mut);margin:0 0 16px;line-height:1.5}
+button{font:inherit;padding:10px 16px;min-height:44px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer;margin-bottom:16px}
+figure{margin:0 0 22px;background:var(--card);border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+figcaption{padding:12px 16px;font-size:15px;line-height:1.45}
+figcaption b{display:block;font-size:17px;margin-bottom:2px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/8;cursor:grab;touch-action:none}
+#w{position:relative;margin-bottom:16px}
+#c{display:block;width:100%;height:72vh;min-height:420px;aspect-ratio:auto;border-radius:8px;border:1px solid var(--bd);cursor:grab;touch-action:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar button{margin:0}.bar button.on{background:#1b3a5c;color:#fff}
+.bar label{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+#hint{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;pointer-events:none;max-width:80%}
+#pad{position:absolute;left:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,48px);gap:6px}
+#pad[hidden]{display:none}#pad button{margin:0;padding:0;width:48px;height:48px;opacity:.85}
+</style>
+</head>
+<body>
+<main>
+<h1>Desain 3D Pabrik Pengalengan Ikan</h1>
+<p class="s">PT Samudra Jaya Bahari · lahan ±15 ha, seluruh bangunan di dalam batas merah P1–P7. Jelajahi bebas: putar, geser, zoom, ganti waktu, atau masuk mode jalan kaki dari gerbang.</p>
+<div class="bar">
+<button data-p="depan">Depan (gerbang)</button><button data-p="samping">Samping</button><button data-p="belakang">Belakang</button><button data-p="udara">Udara</button><button data-p="denah">Atas (denah)</button>
+<button id="wk" type="button">Jalan kaki</button><button id="ar" type="button">Putar otomatis</button><button id="tl" type="button" class="on">Label</button><button id="fs" type="button">Layar penuh</button>
+<label>Waktu <input type="range" id="sun" min="6" max="18" step="0.25" value="10"><span id="hr">10:00</span></label>
+</div>
+<div id="w"><canvas id="c"></canvas><div id="hint"></div>
+<div id="pad" hidden><span></span><button data-k="w" type="button">▲</button><span></span><button data-k="a" type="button">◀</button><button data-k="s" type="button">▼</button><button data-k="d" type="button">▶</button></div></div>
+<p class="s">Model massa konseptual: tinggi bangunan, atap, dan warna adalah usulan, bukan gambar kerja atau render fotorealistik. Pohon hanya di sabuk hijau dan lahan kosong, tidak di jalan.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var S=0.613,T=THREE,sc=new T.Scene(),mc={},seed=7,sprites=[],draws=[];
+function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
+function M(c){return mc[c]||(mc[c]=new T.MeshLambertMaterial({color:c}));}
+var gc=document.createElement('canvas');gc.width=2;gc.height=256;var gx=gc.getContext('2d'),gr=gx.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#6fa8d8');gr.addColorStop(0.7,'#cfe3f1');gr.addColorStop(1,'#e8f0f4');gx.fillStyle=gr;gx.fillRect(0,0,2,256);
+sc.background=new T.CanvasTexture(gc);sc.fog=new T.Fog(0xd4e5f0,600,1700);
+sc.add(new T.HemisphereLight(0xffffff,0x7a8a60,0.8));
+var dl=new T.DirectionalLight(0xfff3e0,0.75);dl.position.set(180,300,370);dl.target.position.set(330,0,170);sc.add(dl,dl.target);
+dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);var sk=dl.shadow.camera;sk.left=-400;sk.right=400;sk.top=300;sk.bottom=-300;sk.near=1;sk.far=800;dl.shadow.bias=-0.0006;
+var dl2=new T.DirectionalLight(0xdde8ff,0.3);dl2.position.set(700,200,-100);sc.add(dl2);
+function box(x,y,z,w,h,d,c){var m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;sc.add(m);return m;}
+function rect(x,y,w,h,ht,c){return box((x+w/2)*S,ht/2,(y+h/2)*S,w*S,ht,h*S,c);}
+function cyl(x,y,z,r1,r2,h,c,n){var m=new T.Mesh(new T.CylinderGeometry(r1,r2,h,n||16),M(c));m.position.set(x,y,z);m.castShadow=true;sc.add(m);return m;}
+function plate(t,w,h,x,y,z,ry,bg){var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);var q=c.getContext('2d');q.fillStyle=bg;q.fillRect(0,0,c.width,c.height);q.fillStyle='#fff';q.font='bold '+Math.round(c.height*0.5)+'px Arial';q.textAlign='center';q.textBaseline='middle';q.fillText(t,c.width/2,c.height/2);
+var m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));m.position.set(x,y,z);m.rotation.y=ry;sc.add(m);}
+function label(t,x,y,z){var c=document.createElement('canvas');c.width=512;c.height=80;var q=c.getContext('2d');q.fillStyle='rgba(20,20,20,.8)';q.fillRect(0,0,512,80);q.fillStyle='#fff';q.font='bold 32px Arial';q.textAlign='center';q.textBaseline='middle';q.fillText(t,256,40);
+var s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.scale.set(30,4.7,1);s.position.set(x,y,z);s.renderOrder=9;sc.add(s);sprites.push(s);}
+function gable(cx,cz,w,d,y,rise,c){var ax=w>=d,sp=ax?d:w,len=(ax?w:d)+1.6,hs=sp/2+0.8,s=new T.Shape();s.moveTo(-hs,0);s.lineTo(hs,0);s.lineTo(0,rise);s.closePath();
+var g=new T.ExtrudeGeometry(s,{depth:len,bevelEnabled:false});g.translate(0,0,-len/2);if(ax)g.rotateY(Math.PI/2);var m=new T.Mesh(g,M(c));m.position.set(cx,y,cz);m.castShadow=true;sc.add(m);return ax;}
+
+/* tanah, batas, pagar */
+var poly=[[25,112],[315,104],[969,11],[1057,283],[561,550],[94,491],[10,316]];
+var g=new T.Mesh(new T.PlaneGeometry(3500,3500),M(0x6f9a52));g.rotation.x=-Math.PI/2;g.position.set(300,-0.3,150);g.receiveShadow=true;sc.add(g);
+var sh=new T.Shape();poly.forEach(function(p,i){var x=p[0]*S,y=-p[1]*S;i?sh.lineTo(x,y):sh.moveTo(x,y);});
+var gm=new T.Mesh(new T.ShapeGeometry(sh),new T.MeshLambertMaterial({color:0xcfcab6,side:T.DoubleSide}));gm.rotation.x=-Math.PI/2;gm.position.y=0.02;gm.receiveShadow=true;sc.add(gm);
+function fence(a,b){var x1=a[0]*S,z1=a[1]*S,x2=b[0]*S,z2=b[1]*S,L=Math.hypot(x2-x1,z2-z1),an=Math.atan2(z2-z1,x2-x1);
+[1.0,1.9].forEach(function(y){var r=box((x1+x2)/2,y,(z1+z2)/2,L,0.07,0.07,0x7d838a);r.rotation.y=-an;});
+for(var d=0;d<=L;d+=10)box(x1+(x2-x1)*d/L,1.1,z1+(z2-z1)*d/L,0.14,2.2,0.14,0x5d636a);}
+for(var i=0;i<7;i++){var a=poly[i],b=poly[(i+1)%7];if(i===6){fence(a,[16.7,228]);fence([18.2,203],b);}else fence(a,b);}
+
+/* jalan */
+var AS=0x3b4045;
+rect(14,207,846,16,0.12,AS);rect(240,378,560,14,0.12,AS);rect(232,222,14,170,0.12,AS);rect(648,222,14,170,0.12,AS);rect(75,250,140,100,0.12,0x4a4f54);
+rect(14,205.5,846,1.5,0.3,0xb9b9b2);rect(14,223,846,1.5,0.3,0xb9b9b2);rect(240,376.5,560,1.5,0.3,0xb9b9b2);rect(240,392,560,1.5,0.3,0xb9b9b2);
+for(var x=30;x<850;x+=14)rect(x,214.6,7,0.8,0.14,0xf2f2f2);
+for(var x=252;x<795;x+=14)rect(x,384.6,7,0.8,0.14,0xf2f2f2);
+for(var z=232;z<380;z+=14){rect(238.6,z,0.8,7,0.14,0xf2f2f2);rect(654.6,z,0.8,7,0.14,0xf2f2f2);}
+for(var k=0;k<=8;k++)rect(77+k*16.5,256,0.7,40,0.14,0xe8e8e8);
+for(var k=0;k<=8;k++)rect(77+k*16.5,304,0.7,40,0.14,0xe8e8e8);
+function car(x,z,c,ry){var o=new T.Group();function p(a,b,cc,w,h,d,yy,xx){var m=new T.Mesh(new T.BoxGeometry(w,h,d),M(cc));m.position.set(xx||0,yy,0);m.position.z=b;m.castShadow=true;o.add(m);}
+p(0,0,c,1.9,0.8,4.4,0.7);p(0,-0.2,0x233140,1.7,0.7,2.2,1.4);o.position.set(x,0,z);o.rotation.y=ry||0;sc.add(o);}
+var cc=[0xb03a2e,0x2c5aa0,0xe8e8e8,0x2b2b2b,0x8a8f94];
+for(var r=0;r<2;r++)for(var k=0;k<8;k++)if((k*3+r)%4)car((85+k*16.5)*S,(r?326:274)*S,cc[(k+r)%5],0);
+function truck(x,z,ry,c){var o=new T.Group();function p(w,h,d,yy,zz,col){var m=new T.Mesh(new T.BoxGeometry(w,h,d),M(col));m.position.set(0,yy,zz);m.castShadow=true;o.add(m);}
+p(2.5,3,8.5,2.3,-1.6,0xf0f0f0);p(2.4,2.3,2.2,1.7,3.6,c);p(2.2,0.9,0.1,2.3,4.75,0x233140);p(2.5,0.5,10.8,0.5,0,0x2b2b2b);o.position.set(x,0,z);o.rotation.y=ry;sc.add(o);}
+truck(720*S,358*S,Math.PI,0x2c5aa0);truck(405*S,338*S,Math.PI,0xb03a2e);
+function pole(x,z){cyl(x,4,z,0.12,0.16,8,0x555a60,8);box(x,8.1,z,1.6,0.2,0.4,0x444a50);}
+for(var x=60;x<850;x+=70){pole(x*S,202*S);pole(x*S,225*S);}
+for(var x=270;x<800;x+=90)pole(x*S,376*S);
+
+/* bangunan */
+var C={p:[0xece8df,0x6f8fb0],s:[0xece8df,0x8a7fb0],u:[0xe6dccb,0xc98a4b],o:[0xf4efe4,0x6aa05a],w:[0xe3d6d6,0xb86060]};
+var B=[['1 Penerimaan, Sortasi',350,120,170,75,9,'p'],['2 Pre-cooking & Pengalengan',540,95,180,100,11,'p'],['3 Retort & Pengemasan',740,70,100,125,12,'p'],['4 Cold Storage',340,245,160,80,10,'s'],['5 Gudang Produk Jadi',670,245,160,100,11,'s'],['6 Boiler, Genset, Refrigerasi',530,245,110,80,9,'u'],['10 Lab QC & Kantor',75,135,130,60,8,'o'],['11 Fasilitas Pekerja',220,130,110,65,5,'o'],['8 IPAL Domestik',865,228,62,50,2.5,'w'],['9 TPS LB3',937,228,58,50,4,'w'],['12 Pos Keamanan',28,183,30,22,3,'o'],['Gudang Kemasan (Kaleng & Kardus)',868,85,82,60,9,'s'],['Pabrik Es Balok',262,250,66,55,9,'u'],['Bengkel & Suku Cadang',100,432,110,40,7,'s'],['Musholla',100,376,36,30,5,'o'],['Rumah Pompa & Hydrant',585,440,40,25,4,'u'],['Limbah Padat Ikan',868,292,62,40,6,'w']];
+B.forEach(function(b){var x=b[1],y=b[2],w=b[3],h=b[4],ht=b[5],k=b[6],c=C[k],W=w*S,D=h*S,cx=(x+w/2)*S,cz=(y+h/2)*S,rise=Math.min(W,D)*0.08;
+box(cx,0.3,cz,W+0.7,0.6,D+0.7,0x9c9c96);box(cx,ht/2,cz,W,ht,D,c[0]);
+if(ht>4){if(k==='o'){[0.3,0.7].forEach(function(f){box(cx,ht*f+0.3,cz,W+0.2,1.5,D+0.2,0x4f7fa6);});}else box(cx,ht*0.6,cz,W+0.2,1.5,D+0.2,0x3a5f80);}
+if(k==='p'||k==='s'){var ax=gable(cx,cz,W,D,ht,rise,c[1]);box(cx,ht-0.4,cz,W+0.3,0.8,D+0.3,0xb8b8b2);
+for(var i=0;i<4;i++){var o=(i-1.5)*0.22;cyl(ax?cx+W*o:cx,ht+rise+0.7,ax?cz:cz+D*o,0.8,0.9,1.4,0x9aa3ab,12);}
+var n=k==='s'?4:3;for(i=0;i<n;i++)box(cx+(i-(n-1)/2)*W*0.24,2.4,cz+D/2+0.13,5,4.8,0.25,0x6b7780);
+}else{box(cx,ht+0.25,cz,W+0.7,0.5,D+0.7,c[1]);box(cx,ht+0.8,cz,W+0.7,0.6,0.3,0xd9d5c8);if(ht>=5)for(i=0;i<2;i++)box(cx+(i-0.5)*W*0.4,ht+1.1,cz,2.4,1.2,1.8,0x9aa3ab);}
+label(b[0],cx,ht+7,cz);});
+[0,1].forEach(function(i){var b=B[3];box((b[1]+25+i*50)*S,1.3,(b[2]-9)*S,5,2.6,3.5,0xaab2b8);cyl((b[1]+25+i*50)*S,2.8,(b[2]-9)*S,1.4,1.4,0.3,0x333840,16);});
+rect(360,325,120,22,0.15,0x8a8f93);rect(690,345,120,22,0.15,0x8a8f93);
+[[420,336],[750,356]].forEach(function(d){box(d[0]*S,4.9,d[1]*S,120*S,0.3,22*S,0x777c80);[-1,1].forEach(function(s){cyl((d[0]+s*58)*S,2.4,(d[1]+9)*S,0.15,0.15,4.8,0x555a60,8);});});
+[[560,270],[600,270]].forEach(function(p,i){var y0=9+0.5;for(var s=0;s<4;s++)cyl(p[0]*S,y0+s*5.5+2.75,p[1]*S,1.0-s*0.05,1.0-s*0.05+0.05,5.5,s%2?0xc0392b:0xeeeeee,16);});
+/* IPAL */
+rect(865,165,130,50,0.5,0xaaa9a2);rect(870,170,55,40,0.7,0x4a8fb0);
+[950,975].forEach(function(x){cyl(x*S,2.2,190*S,5,5,3.4,0x8ba7bb,28);cyl(x*S,4.05,190*S,5.2,5.2,0.3,0x5d6b75,28);});
+box(940*S,2,190*S,18*S*0.4,0.2,4,0x6b7780);
+rect(937,226,58,2,1.2,0xf2c200);
+/* gerbang */
+var gz=215*S,gx2=14*S;box(gx2,3.5,gz-7,1.6,7,1.6,0x8a8d90);box(gx2,3.5,gz+7,1.6,7,1.6,0x8a8d90);box(gx2,6.8,gz,1.2,1.4,16,0x1b3a5c);
+plate('PT SAMUDRA JAYA BAHARI',14,1.2,gx2-0.7,6.8,gz,-Math.PI/2,'#1b3a5c');
+box(gx2,1.1,gz-4.6,0.3,0.3,9,0xc1121f);
+plate('LABORATORIUM QC & KANTOR',18,2.4,75*S-0.15,B[6][5]-1.4,(135+30)*S,-Math.PI/2,'#2f6b3a');
+/* area tambahan */
+var EXB=[[268,408,162,70],[470,410,95,75],[575,400,90,34],[670,400,65,36],[150,372,72,50]],EXO=EXB.concat([[846,95,14,240],[440,392,14,106],[232,392,14,60],[210,436,24,14],[515,330,130,46]]);
+rect(846,95,14,240,0.12,AS);rect(440,392,14,106,0.12,AS);rect(232,392,14,60,0.12,AS);rect(210,436,24,14,0.12,AS);
+for(var rr=0;rr<5;rr++)for(var c2=0;c2<8;c2++){var pm=box((272+c2*20+9)*S,1.4,(414+rr*13)*S,18*S,0.12,6.2,0x1f3f7a);pm.rotation.x=0.45;box((272+c2*20+9)*S,0.6,(414+rr*13)*S,0.2,1.2,0.2,0x8a9096);}
+box(436*S,1.6,442*S,3,3.2,3,0xd9d5c8);label('Panel Surya',350*S,7,442*S);
+function ell(x,z,rx,rz,y,h,c){var m=new T.Mesh(new T.CylinderGeometry(1,1,h,32),M(c));m.scale.set(rx,1,rz);m.position.set(x,y,z);m.receiveShadow=true;sc.add(m);}
+ell(518*S,447*S,52*S,41*S,0.1,0.2,0x8a8a78);ell(518*S,447*S,47*S,36*S,0.25,0.2,0x4a8fb0);
+for(var q=0;q<16;q++){var an=q/16*6.283;cyl(518*S+Math.cos(an)*49*S,0.9,447*S+Math.sin(an)*38*S,0.08,0.08,1.8,0x5a8a3a,5);}
+label('Kolam Retensi',518*S,6,447*S);
+[[598,420],[625,420]].forEach(function(p){cyl(p[0]*S,3.2,p[1]*S,5,5,6.4,0xdfe6ea,28);cyl(p[0]*S,6.5,p[1]*S,5.2,5.2,0.3,0x5d6b75,28);});
+[[-1.6,-1.6],[1.6,-1.6],[-1.6,1.6],[1.6,1.6]].forEach(function(o){cyl(652*S+o[0],7,420*S+o[1],0.2,0.2,14,0x888e94,6);});
+cyl(652*S,16,420*S,3,3,4,0xdfe6ea,20);var rf=new T.Mesh(new T.ConeGeometry(3.4,1.4,20),M(0x5d6b75));rf.position.set(652*S,18.7,420*S);rf.castShadow=true;sc.add(rf);
+label('Tandon & Menara Air',620*S,23,420*S);
+[[700,412],[700,424]].forEach(function(p){var tk=cyl(p[0]*S,2.2,p[1]*S,1.8,1.8,9,0xc0392b,20);tk.rotation.z=Math.PI/2;});
+rect(676,404,50,1.2,0.9,0x9a9a92);rect(676,431,50,1.2,0.9,0x9a9a92);rect(676,404,1.2,28,0.9,0x9a9a92);rect(725,404,1.2,28,0.9,0x9a9a92);
+label('Tangki Solar (BBM)',700*S,8,418*S);
+rect(520,335,120,37,0.14,0xbab5a7);for(var k=0;k<6;k++)rect(522+k*24,337,0.8,33,0.16,0xffffff);
+[534,582,630].forEach(function(x,i){truck(x*S,354*S,Math.PI,[0xb03a2e,0x2c5aa0,0xe0a020][i]);});label('Parkir Truk Ikan',580*S,8,354*S);
+rect(150,372,72,50,0.12,0x3c7a9a);rect(152,374,68,0.8,0.16,0xffffff);rect(152,420,68,0.8,0.16,0xffffff);rect(152,374,0.8,46,0.16,0xffffff);rect(219,374,0.8,46,0.16,0xffffff);rect(186,374,0.8,46,0.16,0xffffff);
+[155,217].forEach(function(x){cyl(x*S,2.6,397*S,0.08,0.08,5.2,0x333840,8);box(x*S,4.8,397*S,0.1,1,1.8,0xffffff);});label('Lapangan Serbaguna',186*S,7,397*S);
+var dm=new T.Mesh(new T.SphereGeometry(3.2,20,12,0,Math.PI*2,0,Math.PI/2),M(0x2f7d5a));dm.position.set(118*S,5.5,391*S);dm.castShadow=true;sc.add(dm);
+cyl(104*S,8,380*S,0.5,0.7,16,0xf4efe4,10);var mt=new T.Mesh(new T.ConeGeometry(0.9,2,10),M(0x2f7d5a));mt.position.set(104*S,17,380*S);sc.add(mt);
+for(var bx=78;bx<325;bx+=9){var bs=new T.Mesh(new T.IcosahedronGeometry(0.9+rnd()*0.4,0),M(0x3f7a35));bs.position.set(bx*S,0.8,201*S);bs.castShadow=true;sc.add(bs);}
+pole(438*S,420*S);pole(438*S,470*S);pole(852*S,120*S);pole(852*S,300*S);
+/* pintu & instalasi */
+EXB.push([262,315,58,30]);EXO.push([262,315,58,30],[262,226,60,18]);
+function pipe(a,b,r,c){var A=new T.Vector3(a[0],a[1],a[2]),Q=new T.Vector3(b[0],b[1],b[2]),d=Q.clone().sub(A),L=d.length(),m=new T.Mesh(new T.CylinderGeometry(r,r,L,10),M(c));m.position.copy(A).addScaledVector(d,0.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());m.castShadow=true;sc.add(m);}
+function rack(a,b,h,cols){var L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/10)),dx=(b[1]-a[1])/L,dz=-(b[0]-a[0])/L;
+for(var i=0;i<=n;i++)box(a[0]+(b[0]-a[0])*i/n,h/2,a[1]+(b[1]-a[1])*i/n,0.3,h,0.3,0x6d737a);
+box((a[0]+b[0])/2,h-0.1,(a[1]+b[1])/2,Math.abs(dx)>0.5?2.2:L,0.2,Math.abs(dx)>0.5?L:2.2,0x6d737a);
+cols.forEach(function(c,j){var o=(j-1)*0.7,y=h+0.5+j*0.15;pipe([a[0]+dx*o,y,a[1]+dz*o],[b[0]+dx*o,y,b[1]+dz*o],0.22,c);});}
+rack([585*S,245*S],[585*S,195*S],7,[0xc9ced3,0x3a7bd5,0x2fa34a]);
+rack([500*S,285*S],[530*S,285*S],6,[0xe0b000,0xe0b000,0xc9ced3]);
+rack([840*S,180*S],[868*S,180*S],2,[0x6b4a2b,0x6b4a2b,0x6b4a2b]);
+function gallery(x1,x2,y,h){var L=(x2-x1)*S+0.4,m=(x1+x2)/2*S;box(m,h,y*S,L,2.4,3,0xcfd5da);box(m,h+0.2,y*S,L+0.1,0.9,3.1,0x4f7fa6);box(m,h+1.3,y*S,L+0.4,0.2,3.4,0x8a8f94);}
+gallery(520,540,160,6.5);gallery(720,740,160,7);
+var NM={1:'PENERIMAAN IKAN',2:'PRE-COOKING',3:'RETORT & PACKING',4:'COLD STORAGE',5:'GUDANG PRODUK JADI',6:'UTILITAS'};
+B.forEach(function(b){var x=b[1],y=b[2],w=b[3],h=b[4],ht=b[5],k=b[6],W=w*S,D=h*S,cx=(x+w/2)*S,cz=(y+h/2)*S,zS=(y+h)*S+0.12,zN=y*S-0.12,ax=W>=D,rz=ht+Math.min(W,D)*0.08;
+if(k==='o'){if(b[0].indexOf('Pos')<0){box(cx,1.3,zS,2.4,2.6,0.25,0x6fa8c8);box(cx,2.9,zS+1.0,6,0.2,2.4,0x555a60);box(cx,0.1,zS+1.2,3,0.2,2.2,0xb9b9b2);}return;}
+box(cx+W*0.42,1.05,zS,1.1,2.1,0.25,0x4f6b5a);
+[x*S-0.12,(x+w)*S+0.12].forEach(function(xx){box(xx,1.05,cz,0.25,2.1,1.2,0x2f8f4e);box(xx,2.6,cz,0.25,0.5,1.2,0x1fcf5a);});
+[[x*S,y*S],[(x+w)*S,y*S],[x*S,(y+h)*S],[(x+w)*S,(y+h)*S]].forEach(function(c){cyl(c[0],ht/2,c[1],0.12,0.12,ht,0x777b80,6);});
+box(cx,ht-1.2,zS-0.05,W*0.9,0.35,0.35,0x8a8f94);
+if(k==='p'||k==='s'){for(var i=0;i<3;i++){var fx=cx+(i-1)*W*0.25,fan=new T.Mesh(new T.CylinderGeometry(1,1,0.3,16),M(0x2b2f33));fan.rotation.x=Math.PI/2;fan.position.set(fx,ht-2.2,zN);sc.add(fan);var fr=new T.Mesh(new T.TorusGeometry(1,0.12,6,16),M(0x9aa3ab));fr.position.set(fx,ht-2.2,zN);sc.add(fr);}
+[-0.42,0.42].forEach(function(o){var px2=ax?cx+W*o:cx,pz2=ax?cz:cz+D*o;cyl(px2,rz+0.9,pz2,0.45,0.45,1.2,0x9aa3ab,12);var sp=new T.Mesh(new T.SphereGeometry(0.85,12,8),M(0xb9c0c6));sp.position.set(px2,rz+2,pz2);sp.castShadow=true;sc.add(sp);});}
+var n=parseInt(b[0]);if(NM[n])plate(NM[n],14,1.8,cx,ht-1.7,zS+0.15,0,'#1b3a5c');});
+plate('KANTIN & KLINIK',10,1.4,275*S,B[7][5]-1,195*S+0.3,0,'#2f6b3a');
+/* trafo */
+rect(262,315,58,0.8,1.6,0x6d737a);rect(262,343,58,0.8,1.6,0x6d737a);rect(262,315,0.8,28,1.6,0x6d737a);rect(319,315,0.8,28,1.6,0x6d737a);
+[272,300].forEach(function(x){box(x*S,1.3,330*S,2.4,2.6,1.8,0x6f7a82);box(x*S,1.3,330*S+1.1,2.2,2.2,0.4,0x59636a);[-0.7,0,0.7].forEach(function(o){cyl(x*S+o,3.1,330*S,0.15,0.2,1,0xa0522d,8);});});
+box(312*S,1.2,322*S,2,2.4,2,0xd9d5c8);label('Gardu Trafo',290*S,6,330*S);
+/* cooling tower */
+[276,306].forEach(function(x){box(x*S,2,236*S,5,4,5,0x9aa7b0);var ring=new T.Mesh(new T.TorusGeometry(1.6,0.2,6,18),M(0x555a60));ring.rotation.x=Math.PI/2;ring.position.set(x*S,4.2,236*S);sc.add(ring);cyl(x*S,4.1,236*S,1.5,1.5,0.15,0x222222,18);});label('Cooling Tower',291*S,8,236*S);
+/* hidran, bendera */
+[120,300,500,700,820].forEach(function(x){cyl(x*S,0.55,227*S,0.2,0.22,1.1,0xc0392b,10);cyl(x*S,1.15,227*S,0.26,0.26,0.15,0xc0392b,10);});
+[330,560,760].forEach(function(x){cyl(x*S,0.55,396*S,0.2,0.22,1.1,0xc0392b,10);});
+[[36,236,0xd0021b,0xffffff],[43,236,0x1b3a5c,0xe0a020]].forEach(function(f){cyl(f[0]*S,5,f[1]*S,0.08,0.08,10,0x9aa0a6,6);box(f[0]*S,9.3,f[1]*S+1.1,0.05,0.6,2,f[2]);box(f[0]*S,8.7,f[1]*S+1.1,0.05,0.6,2,f[3]);});
+/* forklift, palet */
+function fork(x,z,ry){var o=new T.Group();function p(w,h,d,y,zz,c){var m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(0,y,zz);m.castShadow=true;o.add(m);}p(1.2,0.9,2.0,0.7,0,0xf2b705);p(1.2,1.2,0.1,1.5,-0.3,0x333840);p(0.2,2.2,0.15,1.2,1.15,0x333840);p(0.15,0.1,1.0,0.2,1.6,0x333840);p(0.15,0.1,1.0,0.2,1.6,0x333840);o.position.set(x,0,z);o.rotation.y=ry;sc.add(o);}
+function pal(x,z,n){box(x,0.1,z,1.2,0.15,1,0xa67c52);for(var i=0;i<n;i++)box(x,0.55+i*0.9,z,1.1,0.8,0.9,0xc9a66b);}
+fork(440*S,340*S,0);fork(745*S,355*S,0);[455,462,469].forEach(function(x,i){pal(x*S,336*S,i+1);});[765,772,779,786].forEach(function(x,i){pal(x*S,356*S,(i%3)+1);});
+/* tangga & cerobong retort */
+var lx=840*S+0.35,lz=190*S;[-0.3,0.3].forEach(function(o){cyl(lx,6.5,lz+o,0.05,0.05,13,0xe0a020,6);});for(var i=0;i<26;i++)box(lx,0.4+i*0.5,lz,0.04,0.04,0.6,0xe0a020);
+[[770,100],[800,100]].forEach(function(p){cyl(p[0]*S,16,p[1]*S,0.6,0.6,6,0xb4b4b4,12);var hd=new T.Mesh(new T.ConeGeometry(1.1,0.8,12),M(0x777b80));hd.position.set(p[0]*S,19.4,p[1]*S);sc.add(hd);});
+/* pohon */
+function pip(x,y,pl){var r=false;for(var i=0,j=pl.length-1;i<pl.length;j=i++){var a=pl[i],b=pl[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r;}return r;}
+var cen=[0,0];poly.forEach(function(p){cen[0]+=p[0]/7;cen[1]+=p[1]/7;});
+var occ=[[14,207,846,16],[240,378,560,14],[232,222,14,170],[648,222,14,170],[75,250,140,100],[360,325,120,22],[690,345,120,22],[865,165,130,50],[0,185,65,55]];
+B.forEach(function(b){occ.push([b[1],b[2],b[3],b[4]]);});EXO.forEach(function(e){occ.push(e);});
+function free(x,y){for(var i=0;i<occ.length;i++){var o=occ[i];if(x>o[0]-14&&x<o[0]+o[2]+14&&y>o[1]-14&&y<o[1]+o[3]+14)return false;}return true;}
+var greens=[0x2f6f2a,0x3a7d32,0x4a8c3a,0x2a5d2a],ihn=poly.map(function(p){return[cen[0]+(p[0]-cen[0])*0.93,cen[1]+(p[1]-cen[1])*0.93];});
+function tree(px,py){var sz=0.8+rnd()*0.7,x=px*S,z=py*S,col=greens[Math.floor(rnd()*4)];cyl(x,1.3*sz,z,0.25*sz,0.35*sz,2.6*sz,0x6b4a2b,6);
+if(rnd()<0.35){var c1=new T.Mesh(new T.ConeGeometry(2.3*sz,5.5*sz,8),M(col));c1.position.set(x,2.6*sz+2.6*sz,z);c1.castShadow=true;sc.add(c1);var c2=new T.Mesh(new T.ConeGeometry(1.6*sz,4*sz,8),M(col));c2.position.set(x,2.6*sz+5*sz,z);c2.castShadow=true;sc.add(c2);}
+else{var s1=new T.Mesh(new T.IcosahedronGeometry(2.7*sz,1),M(col));s1.position.set(x,4.3*sz,z);s1.castShadow=true;sc.add(s1);var s2=new T.Mesh(new T.IcosahedronGeometry(1.8*sz,1),M(greens[(Math.floor(rnd()*4))]));s2.position.set(x+1.2*sz,5.6*sz,z+0.6*sz);s2.castShadow=true;sc.add(s2);}}
+for(var i=0;i<7;i++){var a=poly[i],b=poly[(i+1)%7],n=Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/15);
+for(var j=0;j<n;j++){var t=(j+rnd()*0.5)/n,px=a[0]+(b[0]-a[0])*t,py=a[1]+(b[1]-a[1])*t,f=j%2?0.05:0.085;px+=(cen[0]-px)*f;py+=(cen[1]-py)*f;if(free(px,py)&&pip(px,py,poly))tree(px,py);}}
+for(var gx3=60;gx3<1040;gx3+=34)for(var gy=30;gy<540;gy+=34){var px2=gx3+rnd()*20-10,py2=gy+rnd()*20-10;if(rnd()<0.6&&pip(px2,py2,ihn)&&free(px2,py2)&&(py2>395||(px2<330&&py2>365)||(px2>850&&py2>290)))tree(px2,py2);}
+for(var h=0;h<5;h++){box((92+h*28)*S,0.5,(246)*S,10,1,1.4,0x3f7a35);}
+/* penjelajah bebas */
+var cv=document.getElementById('c'),rd=new T.WebGLRenderer({canvas:cv,antialias:true});rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;rd.shadowMap.autoUpdate=false;rd.shadowMap.needsUpdate=true;
+var cam=new T.PerspectiveCamera(55,2,0.5,4000),t=new T.Vector3(330,5,170),r=620,az=-0.6,el=0.7,mode='orbit',auto=false,wp=new T.Vector3(8,1.7,132),yaw=Math.PI/2,pit=0,keys={},ptr={},anim=null;
+var P={depan:{t:[190,6,128],r:230,az:-1.553,el:0.04},samping:{t:[330,6,150],r:330,az:-0.215,el:0.15},belakang:{t:[360,8,150],r:401,az:1.508,el:0.06},udara:{t:[330,0,170],r:620,az:-0.6,el:0.7},denah:{t:[330,0,170],r:700,az:0,el:1.5}};
+var hint=document.getElementById('hint'),pad=document.getElementById('pad'),wk=document.getElementById('wk');
+function setHint(){hint.textContent=mode==='walk'?'Drag: menoleh · W A S D / panah: jalan · Shift: cepat · tombol layar di kiri bawah (HP)':'Drag: putar · klik kanan / dua jari: geser · scroll / cubit: zoom';}
+function go(n){if(mode==='walk')setMode('orbit');anim={f:0,t:t.clone(),r:r,az:az,el:el,T:new T.Vector3().fromArray(P[n].t),R:P[n].r,A:P[n].az,E:P[n].el};}
+function setMode(m){mode=m;wk.classList.toggle('on',m==='walk');wk.textContent=m==='walk'?'Keluar jalan kaki':'Jalan kaki';pad.hidden=m!=='walk';if(m==='walk'){wp.set(8,1.7,132);yaw=Math.PI/2;pit=0;anim=null;}setHint();}
+function blocked(x,z){var px=x/S,py=z/S;return B.some(function(b){return px>b[1]-4&&px<b[1]+b[3]+4&&py>b[2]-4&&py<b[2]+b[4]+4;})||EXB.some(function(e){return px>e[0]&&px<e[0]+e[2]&&py>e[1]&&py<e[1]+e[3];});}
+function pan(dx,dy){var k=r*0.0016;t.x-=Math.cos(az)*dx*k;t.z+=Math.sin(az)*dx*k;t.x+=-Math.sin(az)*dy*k;t.z+=-Math.cos(az)*dy*k;t.x=Math.max(-100,Math.min(800,t.x));t.z=Math.max(-100,Math.min(500,t.z));}
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+cv.addEventListener('pointerdown',function(e){ptr[e.pointerId]={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);anim=null;});
+function up(e){delete ptr[e.pointerId];}cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointermove',function(e){var p=ptr[e.pointerId];if(!p)return;var ids=Object.keys(ptr),dx=e.clientX-p.x,dy=e.clientY-p.y;
+if(ids.length>=2&&mode==='orbit'){var q=ptr[ids[0]]===p?ptr[ids[1]]:ptr[ids[0]],d0=Math.hypot(p.x-q.x,p.y-q.y),d1=Math.hypot(e.clientX-q.x,e.clientY-q.y);r=Math.max(20,Math.min(1400,r*d0/Math.max(d1,1)));pan(dx/2,dy/2);}
+else if(mode==='walk'){yaw+=dx*0.004;pit=Math.max(-1.2,Math.min(1.2,pit-dy*0.004));}
+else if(e.buttons&2||e.shiftKey)pan(dx,dy);else{az-=dx*0.006;el=Math.max(0.03,Math.min(1.5,el+dy*0.005));}
+p.x=e.clientX;p.y=e.clientY;});
+cv.addEventListener('wheel',function(e){e.preventDefault();if(mode==='orbit')r=Math.max(20,Math.min(1400,r*(1+e.deltaY*0.001)));},{passive:false});
+addEventListener('keydown',function(e){var k=e.key.toLowerCase();keys[k]=true;if(mode==='walk'&&k.indexOf('arrow')===0)e.preventDefault();});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+pad.querySelectorAll('button').forEach(function(b){var k=b.dataset.k,on=function(){keys[k]=true;},off=function(){keys[k]=false;};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
+document.querySelector('.bar').addEventListener('click',function(e){var n=e.target.dataset&&e.target.dataset.p;if(n)go(n);});
+wk.onclick=function(){setMode(mode==='walk'?'orbit':'walk');};
+var ar=document.getElementById('ar');ar.onclick=function(){auto=!auto;ar.classList.toggle('on',auto);};
+var tl=document.getElementById('tl');tl.onclick=function(){var v=!sprites[0].visible;sprites.forEach(function(s){s.visible=v;});tl.classList.toggle('on',v);};
+document.getElementById('fs').onclick=function(){var w=document.getElementById('w');if(document.fullscreenElement)document.exitFullscreen();else if(w.requestFullscreen)w.requestFullscreen();};
+var hs=sc.children.filter(function(o){return o.isHemisphereLight;})[0],sun=document.getElementById('sun'),hr=document.getElementById('hr');
+function setSun(){var h=parseFloat(sun.value),a=(h-6)/12*Math.PI,si=Math.sin(a);dl.position.set(330+Math.cos(a)*380,si*380+25,290);dl.intensity=0.25+0.6*si;dl.color.setHSL(0.09,0.6-0.3*si,0.75+0.15*si);hs.intensity=0.45+0.4*si;hr.textContent=Math.floor(h)+':'+('0'+Math.round((h%1)*60)).slice(-2);rd.shadowMap.needsUpdate=true;}
+sun.oninput=setSun;setSun();setHint();wk.classList.remove('on');
+var last=performance.now();
+function loop(now){var dt=Math.min(0.05,(now-last)/1000);last=now;var w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*Math.min(devicePixelRatio,2))){rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.setSize(w,h,false);}
+cam.aspect=w/h;cam.updateProjectionMatrix();
+if(anim){anim.f+=dt/1.1;var k=Math.min(1,anim.f),e=k*k*(3-2*k),da=Math.atan2(Math.sin(anim.A-anim.az),Math.cos(anim.A-anim.az));t.lerpVectors(anim.t,anim.T,e);r=anim.r+(anim.R-anim.r)*e;az=anim.az+da*e;el=anim.el+(anim.E-anim.el)*e;if(k>=1)anim=null;}
+if(mode==='walk'){var sp=(keys.shift?40:14)*dt,fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),sd=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),
+mx=(Math.sin(yaw)*fw+Math.cos(yaw)*sd)*sp,mz=(-Math.cos(yaw)*fw+Math.sin(yaw)*sd)*sp;
+if(!blocked(wp.x+mx,wp.z))wp.x+=mx;if(!blocked(wp.x,wp.z+mz))wp.z+=mz;wp.x=Math.max(-100,Math.min(800,wp.x));wp.z=Math.max(-100,Math.min(500,wp.z));
+cam.position.copy(wp);cam.lookAt(wp.x+Math.sin(yaw)*Math.cos(pit),wp.y+Math.sin(pit),wp.z-Math.cos(yaw)*Math.cos(pit));}
+else{if(auto&&!anim&&!Object.keys(ptr).length)az+=dt*0.15;cam.position.set(t.x+r*Math.cos(el)*Math.sin(az),t.y+r*Math.sin(el),t.z+r*Math.cos(el)*Math.cos(az));cam.lookAt(t);}
+rd.render(sc,cam);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
